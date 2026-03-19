@@ -226,7 +226,6 @@ impl PenBehaviour for Brush {
                                 n_segments,
                                 engine_view.camera.viewport(),
                                 engine_view.camera.image_scale(),
-                                engine_view.config.pens_config.brush_config.marker_opacity,
                             );
                         }
 
@@ -249,7 +248,6 @@ impl PenBehaviour for Brush {
                                 n_segments,
                                 engine_view.camera.viewport(),
                                 engine_view.camera.image_scale(),
-                                engine_view.config.pens_config.brush_config.marker_opacity,
                             );
                         }
 
