@@ -89,14 +89,17 @@ impl PenBehaviour for Brush {
                         .brush_config
                         .new_style_seeds();
 
-                    let brushstroke = Stroke::BrushStroke(BrushStroke::new(
+                    let is_marker = engine_view.config.pens_config.brush_config.style == BrushStyle::Marker;
+                    let mut brushstroke = BrushStroke::new(
                         element,
                         engine_view
                             .config
                             .pens_config
                             .brush_config
                             .style_for_current_options(),
-                    ));
+                    );
+                    brushstroke.is_highlighter = is_marker;
+                    let brushstroke = Stroke::BrushStroke(brushstroke);
                     let current_stroke_key = engine_view.store.insert_stroke(
                         brushstroke,
                         Some(
@@ -223,6 +226,7 @@ impl PenBehaviour for Brush {
                                 n_segments,
                                 engine_view.camera.viewport(),
                                 engine_view.camera.image_scale(),
+                                engine_view.config.pens_config.brush_config.marker_opacity,
                             );
                         }
 
@@ -245,6 +249,7 @@ impl PenBehaviour for Brush {
                                 n_segments,
                                 engine_view.camera.viewport(),
                                 engine_view.camera.image_scale(),
+                                engine_view.config.pens_config.brush_config.marker_opacity,
                             );
                         }
 

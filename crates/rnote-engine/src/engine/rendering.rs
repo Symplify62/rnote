@@ -179,7 +179,16 @@ impl Engine {
         self.draw_format_borders_to_gtk_snapshot(snapshot)?;
         self.draw_origin_indicator_to_gtk_snapshot(snapshot)?;
         self.store
-            .draw_strokes_to_gtk_snapshot(snapshot, doc_bounds, viewport);
+            .draw_strokes_to_gtk_snapshot(
+                snapshot,
+                doc_bounds,
+                viewport,
+                self.config
+                    .read()
+                    .pens_config
+                    .brush_config
+                    .marker_opacity,
+            );
         snapshot.restore();
         /*
                let cairo_cx = snapshot.append_cairo(&graphene::Rect::from_p2d_aabb(surface_bounds));

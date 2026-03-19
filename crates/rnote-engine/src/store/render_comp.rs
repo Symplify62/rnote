@@ -336,18 +336,52 @@ impl StrokeStore {
         n_last_segments: usize,
         viewport: Aabb,
         image_scale: f64,
+        #[allow(unused_variables)]
+        marker_opacity: f64,
     ) {
         if let Some(stroke) = self.stroke_components.get(key)
             && let Some(render_comp) = self.render_components.get_mut(key)
         {
             match stroke.as_ref() {
+                Stroke::BrushStroke(brushstroke) if brushstroke.is_highlighter => {
+                    // 荧光笔禁用增量渲染，每次都重新生成整条笔迹，避免 segment 间 alpha 叠加
+                    self.regenerate_rendering_for_stroke_threaded(
+                        tasks_tx,
+                        key,
+                        viewport,
+                        image_scale,
+                    );
+                }
                 Stroke::BrushStroke(brushstroke) => {
                     match brushstroke.gen_image_for_last_segments(n_last_segments, image_scale) {
                         Ok(Some(image)) => {
                             #[cfg(feature = "ui")]
-                            match Image::images_to_rendernodes([&image]) {
+                            {
+                                use gtk4::gsk;
+                                use gtk4::prelude::IsRenderNode;
+                                match Image::images_to_rendernodes([&image]) {
                                 Ok(mut rendernodes) => {
-                                    render_comp.rendernodes.append(&mut rendernodes);
+                                    let is_highlighter = self
+                                        .chrono_components
+                                        .get(key)
+                                        .map(|c| {
+                                            c.layer
+                                                == crate::store::chrono_comp::StrokeLayer::Highlighter
+                                        })
+                                        .unwrap_or(false);
+
+                                    if is_highlighter && marker_opacity < 1.0 {
+                                        for rendernode in rendernodes.iter() {
+                                            let opacity_node = gsk::OpacityNode::new(
+                                                rendernode,
+                                                marker_opacity as f32,
+                                            )
+                                            .upcast();
+                                            render_comp.rendernodes.push(opacity_node);
+                                        }
+                                    } else {
+                                        render_comp.rendernodes.append(&mut rendernodes);
+                                    }
                                     render_comp.images.push(image);
                                 }
                                 Err(e) => {
@@ -356,6 +390,7 @@ impl StrokeStore {
                                         "Failed to generated rendernodes while appending last segments rendering, Err: {e:?}"
                                     );
                                 }
+                            }
                             }
                             #[cfg(not(feature = "ui"))]
                             {
@@ -488,9 +523,10 @@ impl StrokeStore {
         snapshot: &gtk4::Snapshot,
         doc_bounds: Aabb,
         viewport: Aabb,
+        marker_opacity: f64,
     ) {
         use crate::ext::{GdkRGBAExt, GrapheneRectExt};
-        use gtk4::{gdk, graphene, prelude::*};
+        use gtk4::{gdk, gsk, graphene, prelude::*};
         use rnote_compose::color;
 
         snapshot.push_clip(&graphene::Rect::from_p2d_aabb(doc_bounds));
@@ -513,8 +549,22 @@ impl StrokeStore {
                     );
                 }
 
-                for rendernode in render_comp.rendernodes.iter() {
-                    snapshot.append_node(rendernode);
+                let is_highlighter = self
+                    .chrono_components
+                    .get(key)
+                    .map(|c| c.layer == crate::store::chrono_comp::StrokeLayer::Highlighter)
+                    .unwrap_or(false);
+
+                if is_highlighter && marker_opacity < 1.0 && render_comp.rendernodes.len() == 1 {
+                    // 用 OpacityNode 包裹整条荧光笔笔迹，实现笔划级透明度均匀
+                    let opacity_node =
+                        gsk::OpacityNode::new(&render_comp.rendernodes[0], marker_opacity as f32)
+                            .upcast();
+                    snapshot.append_node(&opacity_node);
+                } else {
+                    for rendernode in render_comp.rendernodes.iter() {
+                        snapshot.append_node(rendernode);
+                    }
                 }
             }
         }

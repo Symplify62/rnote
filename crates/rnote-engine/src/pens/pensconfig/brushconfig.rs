@@ -97,7 +97,7 @@ impl std::ops::DerefMut for SolidOptions {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename = "brush_config")]
 pub struct BrushConfig {
     #[serde(rename = "builder_type")]
@@ -110,6 +110,24 @@ pub struct BrushConfig {
     pub solid_options: SolidOptions,
     #[serde(rename = "textured_options")]
     pub textured_options: TexturedOptions,
+    #[serde(
+        rename = "marker_opacity",
+        with = "rnote_compose::serialize::f64_dp3"
+    )]
+    pub marker_opacity: f64,
+}
+
+impl Default for BrushConfig {
+    fn default() -> Self {
+        Self {
+            builder_type: PenPathBuilderType::default(),
+            style: BrushStyle::default(),
+            marker_options: MarkerOptions::default(),
+            solid_options: SolidOptions::default(),
+            textured_options: TexturedOptions::default(),
+            marker_opacity: 0.5,
+        }
+    }
 }
 
 impl BrushConfig {
@@ -132,7 +150,8 @@ impl BrushConfig {
     pub(crate) fn style_for_current_options(&self) -> Style {
         match &self.style {
             BrushStyle::Marker => {
-                let MarkerOptions(options) = self.marker_options.clone();
+                // 颜色保持不透明，透明度通过 OpacityNode 在渲染时应用
+                let options = self.marker_options.0.clone();
 
                 Style::Smooth(options)
             }

@@ -21,6 +21,9 @@ pub struct BrushStroke {
     pub path: PenPath,
     #[serde(default, rename = "style")]
     pub style: Style,
+    /// 是否为荧光笔 (Marker)，用于强制单张图片渲染避免 alpha 叠加
+    #[serde(default, rename = "is_highlighter")]
+    pub is_highlighter: bool,
     // since the path can have many hitboxes, we store them here and update them when the stroke geometry changes
     #[serde(skip)]
     hitboxes: Vec<Aabb>,
@@ -57,7 +60,8 @@ impl Content for BrushStroke {
             || self.style.stroke_width() > IMAGES_STROKE_WIDTH_BOUNDS_THRESHOLD * bounds_extents[1];
 
         // if these conditions evaluate true the stroke is rendered as a single image
-        let images = if image_size_condition || stroke_width_condition {
+        // highlighter (Marker) always renders as a single image to avoid alpha accumulation
+        let images = if image_size_condition || stroke_width_condition || self.is_highlighter {
             // generate a single image when bounds are smaller than threshold
             match &self.style {
                 Style::Smooth(options) => {
@@ -267,6 +271,7 @@ impl BrushStroke {
         let mut new_brushstroke = Self {
             path,
             style,
+            is_highlighter: false,
             hitboxes: vec![],
         };
         new_brushstroke.update_geometry();

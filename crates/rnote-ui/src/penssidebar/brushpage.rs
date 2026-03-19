@@ -53,6 +53,8 @@ mod imp {
         #[template_child]
         pub(crate) texturedstyle_distribution_row: TemplateChild<adw::ComboRow>,
         #[template_child]
+        pub(crate) marker_opacity_row: TemplateChild<adw::SpinRow>,
+        #[template_child]
         pub(crate) stroke_width_picker: TemplateChild<RnStrokeWidthPicker>,
     }
 
@@ -425,6 +427,20 @@ impl RnBrushPage {
                         .distribution = brushpage.texturedstyle_dots_distribution();
                 }
             ));
+
+        // Marker opacity
+        imp.marker_opacity_row.get().connect_changed(clone!(
+            #[weak]
+            appwindow,
+            move |row| {
+                appwindow
+                    .engine_config()
+                    .write()
+                    .pens_config
+                    .brush_config
+                    .marker_opacity = row.value().round() / 100.0;
+            }
+        ));
     }
 
     pub(crate) fn refresh_ui(&self, appwindow: &RnAppWindow) {
@@ -440,6 +456,8 @@ impl RnBrushPage {
         imp.texturedstyle_density_row
             .set_value(brush_config.textured_options.density);
         self.set_texturedstyle_distribution_variant(brush_config.textured_options.distribution);
+        imp.marker_opacity_row
+            .set_value((brush_config.marker_opacity * 100.0).round());
 
         self.set_brush_style(brush_config.style);
         self.set_buildertype(brush_config.builder_type);
